@@ -162,6 +162,10 @@ function renderLibrary() {
       item.duration ? `${item.duration.toFixed(1)} s` : '', sizeText(item.sizeBytes),
       new Date(item.uploadedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })].filter(Boolean).join(' · ');
     const buttons = document.createElement('div'); buttons.className = 'buttons';
+    if (item.type === 'video') {   // playing changes nothing, so it works while busy too
+      const play = button(playingId === item.id ? 'Stop' : 'Play', false, () => playingId === item.id ? closeVideo() : playVideo(item), 'play');
+      play.disabled = false; buttons.append(play);
+    }
     buttons.append(
       button('Make live', isLive, () => change(`Make "${item.title}" live`, (m) => { m.live = item.id; })),
       button('Rename', false, () => {
@@ -184,7 +188,32 @@ function renderLibrary() {
     row.append(thumb, meta);
     list.append(row);
   }
+  if (playingId && !manifest.items.some((i) => i.id === playingId)) closeVideo();   // it was deleted
 }
+
+// Plays one library video in the player above the list. Started from the tap,
+// so iPhone Safari allows sound; playsinline keeps it on the page.
+let playingId = null;
+function playVideo(item) {
+  const video = $('player-video');
+  video.pause();
+  if (item.poster) video.poster = localThumbs[item.id] || SITE + item.poster; else video.removeAttribute('poster');
+  video.src = SITE + item.file;
+  playingId = item.id;
+  $('player-title').textContent = item.title || item.id;
+  show($('player-error'), false); show($('player'));
+  video.play().catch((e) => { if (e.name !== 'AbortError') console.warn('play:', e.name); });
+  $('player').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  renderLibrary();
+}
+function closeVideo() {
+  const video = $('player-video');
+  video.pause(); video.removeAttribute('src'); video.removeAttribute('poster'); video.load();
+  playingId = null; show($('player'), false);
+  renderLibrary();
+}
+$('player-close').addEventListener('click', closeVideo);
+$('player-video').addEventListener('error', () => { if (playingId) show($('player-error')); });
 function button(text, disabled, onClick, extraClass) {
   const b = document.createElement('button');
   b.className = 'small ' + (extraClass || ''); b.textContent = text;

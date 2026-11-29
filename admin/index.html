@@ -6,12 +6,12 @@
   <meta name="robots" content="noindex" />
   <title>Badge media · Admin</title>
   <link rel="icon" href="data:," />
-  <link rel="stylesheet" href="admin.css?v=11" />
+  <link rel="stylesheet" href="admin.css?v=16" />
   <!-- github.js: API calls. prepare.js: photo/video processing. admin.js: the page. -->
-  <script src="github.js?v=11" defer></script>
-  <script src="auth.js?v=11" defer></script>
-  <script src="prepare.js?v=11" defer></script>
-  <script src="admin.js?v=11" defer></script>
+  <script src="github.js?v=16" defer></script>
+  <script src="auth.js?v=16" defer></script>
+  <script src="prepare.js?v=16" defer></script>
+  <script src="admin.js?v=16" defer></script>
 </head>
 <body>
   <header>
@@ -87,6 +87,12 @@
 
     <section class="card">
       <h2>Library</h2>
+      <!-- Video player (admin.js playVideo). Outside #library so re-drawing the list doesn't stop it. -->
+      <div id="player" class="hidden">
+        <video id="player-video" controls playsinline preload="none"></video>
+        <div class="player-bar"><span id="player-title" class="title"></span><button id="player-close" class="small">Close</button></div>
+        <p id="player-error" class="error hidden">Couldn’t play this video. If you just uploaded it, try again in a minute.</p>
+      </div>
       <div id="library"></div>
     </section>
 
