@@ -20,6 +20,7 @@ const overlayVideo = (function () {
   const show = (el) => el.classList.remove('hidden');
   const hide = (el) => el.classList.add('hidden');
 
+  const seekBar = createSeekBar(video);   // seekbar.js
   let started = false;     // has the experience tap happened?
   let pausedAt = 0;        // when we paused because the badge was lost (ms)
 
@@ -46,6 +47,7 @@ const overlayVideo = (function () {
     const attempt = video.play();   // no await before this line
     updateMuteButton();
     show(muteButton);
+    seekBar.show();
     if (attempt) attempt.catch(playMutedAndOfferSound);
   }
 

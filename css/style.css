@@ -258,3 +258,21 @@ html, body {
 #desktop-qr svg { width: 200px; height: 200px; }
 #desktop-url { margin: 14px 0 22px; font-size: 14px; color: var(--niyam-75); }   /* 13.0:1 */
 #desktop-try { color: var(--shurvirta); font: var(--subheading); }               /* 10.7:1 */
+
+/* Time bar (seekbar.js), like the FIFA card app: fixed to the bottom, a thin
+   white track (30% unfilled) with a white handle, over a soft dark fade.
+   The 44px-tall track is the touch area; the line itself is 4px. */
+#seekbar {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 910;
+  display: flex; align-items: center; gap: 12px;
+  padding: 32px max(16px, env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 4px) max(16px, env(safe-area-inset-left));
+  background: linear-gradient(to top, rgba(10, 10, 10, 0.6), rgba(10, 10, 10, 0));
+  color: #fff; font: 600 13px/1 var(--font); font-variant-numeric: tabular-nums;
+  pointer-events: none;   /* only the track takes touches */
+}
+#seek-track { flex: 1; height: 44px; display: flex; align-items: center; pointer-events: auto; touch-action: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+#seek-rail { position: relative; width: 100%; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.3); }
+#seek-fill { position: absolute; inset: 0; border-radius: 2px; background: #fff; transform-origin: left; transform: scaleX(0); }
+#seek-handle { position: absolute; top: 50%; left: 0; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4); }
+/* The hint and "Tap for sound" sit above the bar, like FIFA's button. */
+body.has-seekbar #hint, body.has-seekbar #sound-button { bottom: calc(env(safe-area-inset-bottom) + 64px); }

@@ -18,6 +18,7 @@
   <script src="js/app.js?v=16" defer></script>
   <script src="js/camera.js?v=16" defer></script>
   <script src="js/sync.js?v=16" defer></script>
+  <script src="js/seekbar.js?v=16" defer></script>
   <script src="js/video.js?v=16" defer></script>
   <script src="js/coach.js?v=16" defer></script>
   <script src="js/runlog.js?v=16" defer></script>
@@ -81,6 +82,15 @@
     <!-- speaker with a cross (shown when muted) -->
     <svg class="icon-off" viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9.5l5 5M20.5 9.5l-5 5"/></svg>
   </button>
+
+  <!-- Time bar at the bottom during a video experience (seekbar.js). Drag to seek. -->
+  <div id="seekbar" class="hidden">
+    <span id="seek-elapsed">0:00</span>
+    <div id="seek-track" role="slider" aria-label="Video position" aria-valuemin="0">
+      <div id="seek-rail"><div id="seek-fill"></div><div id="seek-handle"></div></div>
+    </div>
+    <span id="seek-total">0:00</span>
+  </div>
 
   <!-- The video shown on the badge. It's outside <a-assets> on purpose: A-Frame
        makes the whole scene wait until a preload="auto" asset is fully
