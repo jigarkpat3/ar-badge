@@ -16,7 +16,16 @@
 //    it only if the size didn't drop.
 //    Before handing the camera to MindAR we wait until the frame size has
 //    settled, because MindAR reads the size only once.
-const cameraReport = { tries: [], fps: '-' };   // shown in the ?debug panel
+//    Android (round 17, 2026-11-29): the "held" numbers above (720x1280 when
+//    upright) zoomed the whole camera view on a Pixel. Chrome matches size
+//    numbers against the sensor's landscape sizes and, by default, crops and
+//    scales a sensor frame to hit the numbers ("crop-and-scale"), so asking a
+//    portrait 9:16 size cuts a narrow middle strip out of the landscape frame.
+//    On Android we ask landscape 1280x720 (Chrome turns the frame upright
+//    itself), forbid cropping (resizeMode 'none'), keep the lens at its widest
+//    zoom, and step off a telephoto lens if Chrome picked one. iPhone unchanged.
+const cameraReport = { tries: [], fps: '-', lens: '-', zoom: '-' };   // shown in the ?debug panel
+const isAndroid = /Android/i.test(navigator.userAgent);
 
 (function askForSharperCamera() {
   const media = navigator.mediaDevices;
@@ -25,6 +34,7 @@ const cameraReport = { tries: [], fps: '-' };   // shown in the ?debug panel
 
   media.getUserMedia = async (constraints) => {
     if (!constraints || typeof constraints.video !== 'object') return originalGetUserMedia(constraints);
+    if (isAndroid) return androidCamera(media, originalGetUserMedia, constraints);
     const C = TUNING.camera;
     const upright = innerHeight > innerWidth;
     // Size as the screen is held (upright: narrow and tall).
@@ -55,6 +65,63 @@ const cameraReport = { tries: [], fps: '-' };   // shown in the ?debug panel
     return stream;
   };
 })();
+
+// Android: whole sensor frame, main lens, widest zoom (see the note at the top).
+async function androidCamera(media, getUserMedia, constraints) {
+  const C = TUNING.camera;
+  const supported = media.getSupportedConstraints ? media.getSupportedConstraints() : {};
+  let best = Object.assign({}, constraints.video, { width: { ideal: C.longSide }, height: { ideal: C.shortSide } });
+  if (supported.resizeMode) best.resizeMode = 'none';   // never crop the frame to fit our numbers
+  let stream = await getUserMedia(Object.assign({}, constraints, { video: best }));
+  let track = stream.getVideoTracks()[0];
+
+  // A telephoto lens looks zoomed in. Labels are only filled in after permission.
+  if (track && /tele/i.test(track.label) && media.enumerateDevices) {
+    const backs = (await media.enumerateDevices()).filter((d) =>
+      d.kind === 'videoinput' && /back|rear|environment/i.test(d.label) && !/tele/i.test(d.label));
+    const main = backs.find((d) => /camera2 0\b/.test(d.label)) || backs[0];
+    if (main) {
+      const byId = Object.assign({}, best, { deviceId: { exact: main.deviceId } });
+      delete byId.facingMode;
+      try {
+        const other = await getUserMedia(Object.assign({}, constraints, { video: byId }));
+        stream.getTracks().forEach((t) => t.stop());
+        stream = other; track = stream.getVideoTracks()[0]; best = byId;
+        cameraReport.tries.push('lens');
+      } catch (e) { /* keep the first camera */ }
+    }
+  }
+
+  const probe = startProbe(stream);
+  let size = await steadySize(probe);
+  cameraReport.tries.push(sizeText(size));
+
+  // Widest zoom, if the browser lets us see and set it.
+  const caps = track && track.getCapabilities ? track.getCapabilities() : {};
+  if (caps.zoom && track.getSettings && track.getSettings().zoom > caps.zoom.min) {
+    const attempt = Object.assign({}, best, { advanced: [{ zoom: caps.zoom.min }] });
+    const result = await tryConstraints(track, probe, attempt, best, size, cameraReport);
+    if (result.kept) { best = attempt; size = result.size; }
+  }
+  if (C.fps && track && track.applyConstraints) {
+    const attempt = Object.assign({}, best, { frameRate: { ideal: C.fps } });
+    await tryConstraints(track, probe, attempt, best, size, cameraReport);
+  }
+  if (track && track.getSettings) cameraReport.fps = Math.round(track.getSettings().frameRate || 0) || '-';
+  probe.srcObject = null;
+  return stream;
+}
+
+// What the camera is really sending, for the ?debug panel (any phone).
+function cameraTrackText(video) {
+  const track = video && video.srcObject && video.srcObject.getVideoTracks ? video.srcObject.getVideoTracks()[0] : null;
+  if (!track || !track.getSettings) return 'track -';
+  const s = track.getSettings();
+  const caps = track.getCapabilities ? track.getCapabilities() : {};
+  const zoom = s.zoom !== undefined ? s.zoom + (caps.zoom ? ` (${caps.zoom.min}-${caps.zoom.max})` : '') : '-';
+  return `track ${s.width}x${s.height} aspect ${s.width && s.height ? (s.width / s.height).toFixed(3) : '-'}` +
+         `  resize ${s.resizeMode || '-'}  zoom ${zoom}\nlens "${track.label || '-'}"`;
+}
 
 const longSide = (size) => Math.max(size.w, size.h);
 const sizeText = (size) => size.w + 'x' + size.h;

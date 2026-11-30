@@ -355,6 +355,7 @@ if (urlParams.has('debug')) {
       (({ rate, speed, size, angle, light, glare, cutOff }) =>
         `rate ${rate} speed ${speed.toFixed(2)} size ${size.toFixed(2)}${cutOff ? ' CUT' : ''} angle ${angle.toFixed(0)} light ${light.toFixed(2)} glare ${(100 * glare).toFixed(0)}%`)(coach.metrics),
       `camera ${v ? v.videoWidth + 'x' + v.videoHeight : '-'} @${cameraReport.fps}fps  tries ${cameraReport.tries.join('>') || '-'}`,
+      cameraTrackText(v),
       `input ${c ? c.inputWidth + 'x' + c.inputHeight : '-'}  fov ${TUNING.camera.fovDeg}`,
       cameraSync ? `sync ${cameraSync.stats.active ? 'on' : 'standby'}  analyse ${Math.round(cameraSync.stats.lastAnalyseMs)} ms` : 'sync off (?sync=0)',
       `screen ${innerWidth}x${innerHeight}  page ${document.body.clientWidth}x${document.body.clientHeight}`,
