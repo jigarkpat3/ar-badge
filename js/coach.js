@@ -12,7 +12,6 @@
 const coach = (function () {
   const C = TUNING.coach;
   const T3 = AFRAME.THREE;
-  const badgeEl = document.querySelector('#badge-target');
   const hintEl = document.querySelector('#hint');
   const framingStatus = document.querySelector('#framing-status');
 
@@ -25,19 +24,19 @@ const coach = (function () {
 
   // --- Tracking rate: MindAR updates in the last second -------------------
   const updates = [];
-  badgeEl.addEventListener('targetUpdate', () => updates.push(performance.now()));
+  arTargets.on('targetUpdate', () => updates.push(performance.now()));
 
   // --- Pose: speed, size on screen, cut off, angle (every frame) -----------
   const pos = new T3.Vector3(), quat = new T3.Quaternion(), scl = new T3.Vector3();
   const v = new T3.Vector3(), history = [];
   let lastTime = 0, hadPose = false, lostSince = performance.now(), foundSince = 0;
-  const corners = [[-0.5, 2 / 3], [0.5, 2 / 3], [0.5, -2 / 3], [-0.5, -2 / 3]];
   let screenQuad = null;       // badge corners in CSS px, for the glare check
 
   function measurePose(now) {
-    const anchor = badgeEl.object3D;
+    const anchorEl = arTargets.active();
+    const anchor = anchorEl && anchorEl.object3D;
     const cam = document.querySelector('a-scene').camera;
-    if (!anchor.visible || !cam) { hadPose = false; history.length = 0; screenQuad = null; m.speed = 0; foundSince = 0; return; }
+    if (!anchor || !cam) { hadPose = false; history.length = 0; screenQuad = null; m.speed = 0; foundSince = 0; return; }
     lostSince = now;
     if (!foundSince) foundSince = now;
     anchor.matrix.decompose(pos, quat, scl);
@@ -56,6 +55,8 @@ const coach = (function () {
     hadPose = true; lastTime = now;
 
     // Where are the badge corners on screen?
+    const hy = arTargets.aspect(anchorEl) / 2;   // half the card's height, in badge widths
+    const corners = [[-0.5, hy], [0.5, hy], [0.5, -hy], [-0.5, -hy]];
     screenQuad = corners.map(([x, y]) => {
       v.set(x, y, 0).applyMatrix4(anchor.matrixWorld).project(cam);
       return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight];
@@ -140,7 +141,7 @@ const coach = (function () {
   function pickTip(now) {
     const phase = !arIsReady ? 'off' : experienceStarted ? 'experience' : 'framing';
     if (phase === 'off') return '';
-    const tracking = badgeEl.object3D.visible;
+    const tracking = arTargets.visible();
     const dark = m.light >= 0 && problem('dark', m.light < C.darkOn, m.light > C.darkOff);
 
     if (tracking) {
@@ -175,7 +176,7 @@ const coach = (function () {
     const now = performance.now();
     while (updates.length && updates[0] < now - 1000) updates.shift();
     m.rate = updates.length;
-    m.lostMs = badgeEl.object3D.visible ? 0 : now - lostSince;
+    m.lostMs = arTargets.visible() ? 0 : now - lostSince;
     const want = pickTip(now);
     if (want !== candidate) { candidate = want; candidateSince = now; }
     // The "point your camera" hint goes the moment the photo is back.

@@ -9,9 +9,7 @@ const { Vector3, Quaternion, CanvasTexture } = AFRAME.THREE;
 const clamp01 = (x) => Math.min(1, Math.max(0, x));
 
 AFRAME.registerComponent('follow-badge', {
-  schema: {
-    target: { type: 'selector' },  // the MindAR anchor entity (#badge-target)
-  },
+  // The MindAR anchors it follows are the badge designs in arTargets (targets.js).
 
   init: function () {
     // Where MindAR says the badge is this frame (position, rotation, size).
@@ -22,6 +20,7 @@ AFRAME.registerComponent('follow-badge', {
     // new MindAR pose; between poses the photo stays where it is.
     this.filter = new PoseFilter(AFRAME.THREE, TUNING.filter);
     this.lastMatrix = null;   // MindAR makes a new matrix object for every new pose
+    this.followed = null;     // the anchor (badge design) we are following
 
     // 'hidden' -> 'tracking' -> (badge lost) 'holding' -> 'fading' -> 'hidden'
     this.state = 'hidden';
@@ -37,10 +36,11 @@ AFRAME.registerComponent('follow-badge', {
 
   tick: function (time, dtMs) {
     const T = TUNING.follow;
-    const anchor = this.data.target.object3D;
     const me = this.el.object3D;
+    const anchorEl = arTargets.active();   // whichever badge design is in view
+    const anchor = anchorEl ? anchorEl.object3D : null;
 
-    if (anchor.visible) {
+    if (anchor) {
       // MindAR found the badge. Its anchor matrix holds the raw pose.
       if (anchor.matrix !== this.lastMatrix) {   // a new pose (not just a new screen frame)
         this.lastMatrix = anchor.matrix;
@@ -49,9 +49,13 @@ AFRAME.registerComponent('follow-badge', {
         const size = (this.rawScale.x + this.rawScale.y) / 2;
         // Fresh start: jump straight to the badge (no gliding in from nowhere).
         // After a short dropout (holding), carry on smoothly from where it is.
-        if (this.state === 'hidden') this.filter.reset();
+        // A different badge design is a new badge: jump to it too.
+        if (this.state === 'hidden' || anchorEl !== this.followed) this.filter.reset();
+        this.followed = anchorEl;
         this.filter.update(time / 1000, this.rawPos, this.rawRot, size, me.position, me.quaternion);
-        me.scale.setScalar(size);
+        // The overlay is 3:4. A card with another shape (Satsang, 986/750) stretches
+        // it by a hair in height so it covers exactly that card.
+        me.scale.set(size, size * arTargets.aspect(anchorEl) / (4 / 3), size);
       }
       this.setState('tracking');
       this.lastSeen = time;

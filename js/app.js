@@ -137,7 +137,6 @@ const errorText     = document.querySelector('#error-text');
 const framing       = document.querySelector('#framing');
 const framingStatus = document.querySelector('#framing-status');
 const experienceButton = document.querySelector('#experience-button');
-const badgeEl       = document.querySelector('#badge-target');
 const follow        = () => holderEl.components['follow-badge'];
 
 // Hand MindAR its settings (this runs before A-Frame builds the scene).
@@ -210,7 +209,7 @@ function restartAR() {
   runLog.note('restart (camera size changed)');
   arSystem.stop();
   // Tell the badge entity it's lost, so no old position lingers (MindAR's own method).
-  badgeEl.components['mindar-image-target'].updateWorldMatrix(null);
+  arTargets.els.forEach((el) => el.components['mindar-image-target'].updateWorldMatrix(null));
   startAR();
 }
 
@@ -249,13 +248,14 @@ let experienceStarted = false;
 let healthySince = 0;   // start of the current healthy stretch (0 = not healthy)
 let foundAt = 0;        // when the current unbroken stretch of tracking began
 
-badgeEl.addEventListener('targetFound', () => {
+arTargets.on('targetFound', () => {
   if (experienceStarted) return;
   framing.classList.add('found');
   foundAt = performance.now();
   coach.setFramingStatus('Badge found, hold steady…');
 });
-badgeEl.addEventListener('targetLost', () => { if (!experienceStarted) lockFraming(); });
+// With two designs, losing one while the other is in view must not lock the button.
+arTargets.on('targetLost', (event) => { if (!experienceStarted && !arTargets.visibleExcept(event.target)) lockFraming(); });
 
 function lockFraming() {
   healthySince = 0;
@@ -330,7 +330,7 @@ if (urlParams.has('debug')) {
   const lastSecond = (list) => { const now = performance.now(); while (list.length && list[0] < now - 1000) list.shift(); return list.length; };
   const countFrame = () => { frameTimes.push(performance.now()); requestAnimationFrame(countFrame); };
   requestAnimationFrame(countFrame);
-  badgeEl.addEventListener('targetUpdate', () => trackTimes.push(performance.now()));
+  arTargets.on('targetUpdate', () => trackTimes.push(performance.now()));
 
   // "Log": the first-20-seconds log of this run and the previous one (runlog.js).
   const logBox = document.querySelector('#debug-log');
