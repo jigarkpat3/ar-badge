@@ -5,26 +5,26 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>SĀCHU Badge AR</title>
   <link rel="icon" href="data:," />  <!-- no favicon, avoids a 404 -->
-  <link rel="stylesheet" href="css/style.css?v=18" />
+  <link rel="stylesheet" href="css/style.css?v=19" />
 
   <!-- Libraries, pinned to exact versions. Order matters: A-Frame first, then MindAR. -->
   <script src="https://cdn.jsdelivr.net/npm/aframe@1.5.0/dist/aframe-v1.5.0.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-aframe.prod.js"></script>
   <!-- Our code. "defer" runs them in this order, after the page is parsed but
        before A-Frame builds the scene. app.js holds the tuning values.
-       ?v=18: bump this number when these files change, so phones don't use an old cached copy. -->
-  <script src="js/targets.js?v=18" defer></script>
-  <script src="js/media.js?v=18" defer></script>
-  <script src="js/desktop.js?v=18" defer></script>
-  <script src="js/app.js?v=18" defer></script>
-  <script src="js/camera.js?v=18" defer></script>
-  <script src="js/sync.js?v=18" defer></script>
-  <script src="js/seekbar.js?v=18" defer></script>
-  <script src="js/video.js?v=18" defer></script>
-  <script src="js/coach.js?v=18" defer></script>
-  <script src="js/runlog.js?v=18" defer></script>
-  <script src="js/pose-filter.js?v=18" defer></script>
-  <script src="js/components.js?v=18" defer></script>
+       ?v=19: bump this number when these files change, so phones don't use an old cached copy. -->
+  <script src="js/targets.js?v=19" defer></script>
+  <script src="js/media.js?v=19" defer></script>
+  <script src="js/desktop.js?v=19" defer></script>
+  <script src="js/app.js?v=19" defer></script>
+  <script src="js/camera.js?v=19" defer></script>
+  <script src="js/sync.js?v=19" defer></script>
+  <script src="js/seekbar.js?v=19" defer></script>
+  <script src="js/video.js?v=19" defer></script>
+  <script src="js/coach.js?v=19" defer></script>
+  <script src="js/runlog.js?v=19" defer></script>
+  <script src="js/pose-filter.js?v=19" defer></script>
+  <script src="js/components.js?v=19" defer></script>
 </head>
 <body>
   <!-- 1. Start screen. Covers everything until the user taps. -->
@@ -133,8 +133,8 @@
     <!-- The raw tracked badge position from MindAR. Nothing is drawn here. -->
     <a-entity id="badge-target" mindar-image-target="targetIndex: 0" data-aspect="1.3333"></a-entity>
     <!-- Satsang "The Journey to Rājipo" badge (any name): same media, own anchor.
-         data-aspect = card height / width, measured from the corrected photo (986/750). -->
-    <a-entity id="satsang-target" mindar-image-target="targetIndex: 1" data-aspect="1.3147"></a-entity>
+         data-aspect = card height / width: 4:3 like SĀCHU, measured straight-on in Jigar's video (v19 target 750x1000). -->
+    <a-entity id="satsang-target" mindar-image-target="targetIndex: 1" data-aspect="1.3333"></a-entity>
 
     <!-- What you see. follow-badge keeps this on the badge (smoothing in
          pose-filter.js), holds it through dropouts and fades it in/out. -->

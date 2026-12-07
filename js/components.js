@@ -53,7 +53,7 @@ AFRAME.registerComponent('follow-badge', {
         if (this.state === 'hidden' || anchorEl !== this.followed) this.filter.reset();
         this.followed = anchorEl;
         this.filter.update(time / 1000, this.rawPos, this.rawRot, size, me.position, me.quaternion);
-        // The overlay is 3:4. A card with another shape (Satsang, 986/750) stretches
+        // The overlay is 3:4. A card with another shape (data-aspect, index.html) stretches
         // it by a hair in height so it covers exactly that card.
         me.scale.set(size, size * arTargets.aspect(anchorEl) / (4 / 3), size);
       }
