@@ -59,9 +59,14 @@ const overlayVideo = (function () {
     show(soundButton);
   }
 
+  // Is the photo fully faded out (badge gone)? Then the buttons only change
+  // mute; the video stays paused until the badge is back (onOverlayState).
+  const overlayHidden = () => document.querySelector('#overlay-holder').components['follow-badge'].state === 'hidden';
+
   soundButton.addEventListener('click', () => {   // a real tap, so sound is allowed
     video.muted = false;
-    video.play().then(() => hide(soundButton), () => {});
+    if (overlayHidden()) hide(soundButton);
+    else video.play().then(() => hide(soundButton), () => {});
     updateMuteButton();
   });
 
@@ -70,7 +75,7 @@ const overlayVideo = (function () {
     muteButton.classList.remove('pop');   // small "press" animation
     void muteButton.offsetWidth;          // (restart it if tapped quickly)
     muteButton.classList.add('pop');
-    if (!video.muted) { hide(soundButton); video.play().catch(() => {}); }
+    if (!video.muted) { hide(soundButton); if (!overlayHidden()) video.play().catch(() => {}); }
     updateMuteButton();
   });
   function updateMuteButton() {
@@ -100,8 +105,7 @@ const overlayVideo = (function () {
   // Coming back to the page (iPhone pauses media in the background):
   // resume if the photo is on screen.
   document.addEventListener('visibilitychange', () => {
-    const state = document.querySelector('#overlay-holder').components['follow-badge'].state;
-    if (started && !document.hidden && state !== 'hidden' && video.paused) resume();
+    if (started && !document.hidden && !overlayHidden() && video.paused) resume();
   });
 
   // One line for the ?debug panel.

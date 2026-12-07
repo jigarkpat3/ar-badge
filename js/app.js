@@ -143,7 +143,7 @@ const follow        = () => holderEl.components['follow-badge'];
 // Hand MindAR its settings (this runs before A-Frame builds the scene).
 // autoStart:false = we start it from the tap. ui...:no = we use our own screens.
 sceneEl.setAttribute('mindar-image', Object.assign({
-  imageTargetSrc: './assets/targets.mind?v=20',
+  imageTargetSrc: './assets/targets.mind?v=21',
   autoStart: false, uiLoading: 'no', uiScanning: 'no', uiError: 'no',
 }, TUNING.mindar));
 
