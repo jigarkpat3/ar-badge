@@ -12,6 +12,7 @@ const runLog = (function () {
   const KEY = 'arRunLog', SECONDS = 20;
   const lines = [];
   let t0 = 0, timer = null, sec = null, lastFrame = 0;
+  const badgeEl = document.querySelector('#badge-target');
   const holderEl = document.querySelector('#overlay-holder');
   const T3 = AFRAME.THREE, prevPos = new T3.Vector3(), prevQuat = new T3.Quaternion();
   let havePrev = false;
@@ -35,9 +36,9 @@ const runLog = (function () {
     t0 = performance.now();
     lines.push(`start  ${navigator.userAgent.match(/OS [\d_]+/) || ''}  screen ${innerWidth}x${innerHeight}@${devicePixelRatio}`);
     sec = { frames: 0, updates: 0, slowest: 0, shake: 0, n: 0 };
-    arTargets.on('targetUpdate', () => sec && sec.updates++);
-    arTargets.on('targetFound', (e) => note('found ' + e.target.id));
-    arTargets.on('targetLost', (e) => note('lost ' + e.target.id));
+    badgeEl.addEventListener('targetUpdate', () => sec && sec.updates++);
+    badgeEl.addEventListener('targetFound', () => note('found'));
+    badgeEl.addEventListener('targetLost', () => note('lost'));
     document.addEventListener('visibilitychange', () => note(document.hidden ? 'page hidden' : 'page shown'));
     document.querySelector('a-scene').addEventListener('arReady', () => {
       const v = arSystem.video;
@@ -55,7 +56,7 @@ const runLog = (function () {
     lastFrame = now;
     // Shake: how much the overlay moved this frame while the badge was tracked.
     const o = holderEl.object3D;
-    if (arTargets.visible() && o.scale.x > 0) {
+    if (badgeEl.object3D.visible && o.scale.x > 0) {
       if (havePrev) { sec.shake += o.position.distanceTo(prevPos) / o.scale.x + o.quaternion.angleTo(prevQuat) * 0.67; sec.n++; }
       prevPos.copy(o.position); prevQuat.copy(o.quaternion); havePrev = true;
     } else havePrev = false;

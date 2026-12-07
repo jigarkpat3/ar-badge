@@ -137,12 +137,13 @@ const errorText     = document.querySelector('#error-text');
 const framing       = document.querySelector('#framing');
 const framingStatus = document.querySelector('#framing-status');
 const experienceButton = document.querySelector('#experience-button');
+const badgeEl       = document.querySelector('#badge-target');
 const follow        = () => holderEl.components['follow-badge'];
 
 // Hand MindAR its settings (this runs before A-Frame builds the scene).
 // autoStart:false = we start it from the tap. ui...:no = we use our own screens.
 sceneEl.setAttribute('mindar-image', Object.assign({
-  imageTargetSrc: './assets/targets.mind?v=19',   // bump with index.html's ?v when targets.mind changes
+  imageTargetSrc: './assets/targets.mind?v=20',
   autoStart: false, uiLoading: 'no', uiScanning: 'no', uiError: 'no',
 }, TUNING.mindar));
 
@@ -209,7 +210,7 @@ function restartAR() {
   runLog.note('restart (camera size changed)');
   arSystem.stop();
   // Tell the badge entity it's lost, so no old position lingers (MindAR's own method).
-  arTargets.els.forEach((el) => el.components['mindar-image-target'].updateWorldMatrix(null));
+  badgeEl.components['mindar-image-target'].updateWorldMatrix(null);
   startAR();
 }
 
@@ -248,14 +249,13 @@ let experienceStarted = false;
 let healthySince = 0;   // start of the current healthy stretch (0 = not healthy)
 let foundAt = 0;        // when the current unbroken stretch of tracking began
 
-arTargets.on('targetFound', () => {
+badgeEl.addEventListener('targetFound', () => {
   if (experienceStarted) return;
   framing.classList.add('found');
   foundAt = performance.now();
   coach.setFramingStatus('Badge found, hold steady…');
 });
-// With two designs, losing one while the other is in view must not lock the button.
-arTargets.on('targetLost', (event) => { if (!experienceStarted && !arTargets.visibleExcept(event.target)) lockFraming(); });
+badgeEl.addEventListener('targetLost', () => { if (!experienceStarted) lockFraming(); });
 
 function lockFraming() {
   healthySince = 0;
@@ -330,7 +330,7 @@ if (urlParams.has('debug')) {
   const lastSecond = (list) => { const now = performance.now(); while (list.length && list[0] < now - 1000) list.shift(); return list.length; };
   const countFrame = () => { frameTimes.push(performance.now()); requestAnimationFrame(countFrame); };
   requestAnimationFrame(countFrame);
-  arTargets.on('targetUpdate', () => trackTimes.push(performance.now()));
+  badgeEl.addEventListener('targetUpdate', () => trackTimes.push(performance.now()));
 
   // "Log": the first-20-seconds log of this run and the previous one (runlog.js).
   const logBox = document.querySelector('#debug-log');
