@@ -186,7 +186,26 @@ function useRealCameraFov(arSystem) {
       });
       c.fovFixedFor = c;
     }
-    return originalResize.apply(this, arguments);
+    const result = originalResize.apply(this, arguments);
+    // 4. Show the camera early (startup speed, v22). MindAR's _startAR() calls
+    //    _resize() once the camera view is sized, then loads the badge file and
+    //    runs controller.dummyRun(), a warm-up that blocks the page for about a
+    //    second, and only then fires arReady. The cover used to stay up until
+    //    arReady. Now the cover lifts at that first _resize(), and dummyRun
+    //    waits two frames so the camera gets painted before the warm-up blocks
+    //    the page. Tracking starts after it exactly as before.
+    if (c && this.video && c.earlyCameraFor !== c) {
+      c.earlyCameraFor = c;
+      showCameraEarly();
+      const originalDummyRun = c.dummyRun;
+      c.dummyRun = function () {
+        const self = this, args = arguments;
+        return new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => {
+          resolve(originalDummyRun.apply(self, args));
+        })));
+      };
+    }
+    return result;
   };
 }
 

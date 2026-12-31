@@ -125,6 +125,35 @@ if (Number(urlParams.get('fov')) > 0) TUNING.camera.fovDeg = Number(urlParams.ge
 if (urlParams.get('sync') === '0') TUNING.sync = false;
 if (urlParams.get('shadow') === '0') TUNING.shadow.enabled = false;
 
+// Startup speed (v22): download the badge target file while the start screen is
+// showing, so MindAR doesn't have to fetch it (460 KB) after the camera opens.
+// MindAR loads it with fetch(imageTargetSrc). A plain second fetch of the same
+// address is not always joined to the first (measured: on a slow connection it
+// downloaded twice), so MindAR's request is answered from this one download.
+const TARGETS_URL = './assets/targets.mind?v=22';
+(() => {
+  const pageFetch = window.fetch.bind(window);
+  let targetsFile = null;
+  const loadTargets = () => {
+    if (!targetsFile) {
+      targetsFile = pageFetch(TARGETS_URL).then((response) => {
+        if (!response.ok) throw new Error('HTTP ' + response.status);
+        return response;
+      });
+      targetsFile.catch(() => { targetsFile = null; });   // failed: the next request tries again
+    }
+    return targetsFile;
+  };
+  window.fetch = (input, init) => {
+    const url = typeof input === 'string' ? input : (input && input.url) || '';
+    if (url.endsWith(TARGETS_URL) && !(init && init.method && init.method !== 'GET')) {
+      return loadTargets().then((response) => response.clone(), () => pageFetch(input, init));
+    }
+    return pageFetch(input, init);
+  };
+  loadTargets().catch(() => {});
+})();
+
 // ---------------------------------------------------------------------------
 const sceneEl       = document.querySelector('a-scene');
 const holderEl      = document.querySelector('#overlay-holder');
@@ -143,7 +172,7 @@ const follow        = () => holderEl.components['follow-badge'];
 // Hand MindAR its settings (this runs before A-Frame builds the scene).
 // autoStart:false = we start it from the tap. ui...:no = we use our own screens.
 sceneEl.setAttribute('mindar-image', Object.assign({
-  imageTargetSrc: './assets/targets.mind?v=21',
+  imageTargetSrc: './assets/targets.mind?v=22',
   autoStart: false, uiLoading: 'no', uiScanning: 'no', uiError: 'no',
 }, TUNING.mindar));
 
@@ -205,6 +234,7 @@ function restartAR() {
   restarts++;
   console.warn('Camera size changed, restarting AR');
   arIsReady = false;
+  cameraShown = false;
   show(loadingScreen);
   lockFraming();
   runLog.note('restart (camera size changed)');
@@ -220,16 +250,38 @@ function refitCameraView() {
 }
 
 // 3. MindAR events.
+// Lift the dark "Starting camera…" cover and show the framing screen.
+let cameraShown = false;
+function showCameraView(atOnce = false) {
+  if (cameraShown || !errorScreen.classList.contains('hidden')) return;
+  cameraShown = true;
+  const lift = () => {
+    hide(loadingScreen);
+    if (!experienceStarted) show(framing);   // step 3: line the badge up
+    coach.refresh();
+    runLog.note('camera shown');
+  };
+  // Early path: lift now, so the camera is on screen before the warm-up blocks the page.
+  // (The re-fit is a resize event, handled straight away, so the view is already fitted.)
+  if (atOnce) lift();
+  else requestAnimationFrame(() => requestAnimationFrame(lift));   // let the re-fit reach the screen first
+}
+
+// Show the camera as soon as MindAR has sized its view, without waiting for the
+// badge file and the tracking warm-up (camera.js, step 4).
+function showCameraEarly() {
+  if (!arSystem || !arSystem.video || cameraShown) return;
+  if (cameraSizeChanged(arSystem)) return;   // size not settled: arReady restarts AR, keep the cover
+  refitCameraView();
+  showCameraView(true);
+}
+
 sceneEl.addEventListener('arReady', () => {
   if (cameraSizeChanged(arSystem) && restarts < 2) { restartAR(); return; }
   arIsReady = true;
   refitCameraView();
   // Wait two frames so the re-fit is on screen, then lift the cover.
-  requestAnimationFrame(() => requestAnimationFrame(() => {
-    hide(loadingScreen);
-    if (!experienceStarted) show(framing);   // step 3: line the badge up
-    coach.refresh();
-  }));
+  showCameraView();
 });
 
 sceneEl.addEventListener('arError', () => {
