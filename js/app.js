@@ -130,7 +130,7 @@ if (urlParams.get('shadow') === '0') TUNING.shadow.enabled = false;
 // MindAR loads it with fetch(imageTargetSrc). A plain second fetch of the same
 // address is not always joined to the first (measured: on a slow connection it
 // downloaded twice), so MindAR's request is answered from this one download.
-const TARGETS_URL = './assets/targets.mind?v=22';
+const TARGETS_URL = './assets/targets.mind?v=23';
 (() => {
   const pageFetch = window.fetch.bind(window);
   let targetsFile = null;
@@ -172,7 +172,7 @@ const follow        = () => holderEl.components['follow-badge'];
 // Hand MindAR its settings (this runs before A-Frame builds the scene).
 // autoStart:false = we start it from the tap. ui...:no = we use our own screens.
 sceneEl.setAttribute('mindar-image', Object.assign({
-  imageTargetSrc: './assets/targets.mind?v=22',
+  imageTargetSrc: './assets/targets.mind?v=23',
   autoStart: false, uiLoading: 'no', uiScanning: 'no', uiError: 'no',
 }, TUNING.mindar));
 
@@ -225,7 +225,7 @@ function startAR() {
 let arIsReady = false;
 let restarts = 0;
 function onCameraResize() {
-  if (!arIsReady) return;   // arReady checks it anyway
+  if (!arIsReady) { checkEarlyCamera(); return; }   // v23: before arReady, see checkEarlyCamera
   if (cameraSizeChanged(arSystem)) restartAR();
   else refitCameraView();
 }
@@ -267,19 +267,67 @@ function showCameraView(atOnce = false) {
   else requestAnimationFrame(() => requestAnimationFrame(lift));   // let the re-fit reach the screen first
 }
 
+// v23: is the camera picture really laid out over the screen? MindAR's _resize()
+// makes the video at least as wide and as tall as the screen ("cover").
+function cameraViewFillsScreen() {
+  const v = arSystem && arSystem.video;
+  if (!v || !v.videoWidth || !v.videoHeight) return false;
+  const r = v.getBoundingClientRect();
+  return r.width >= innerWidth - 1 && r.height >= innerHeight - 1;
+}
+
 // Show the camera as soon as MindAR has sized its view, without waiting for the
 // badge file and the tracking warm-up (camera.js, step 4).
+// v23: only once the video has a real size and MindAR's sizing shows in its layout.
+// On iPhone Safari the camera video can still report 0x0 when MindAR reads it;
+// MindAR then starts with input 0x0, its sizing gives the video no height, and
+// the warm-up fails, so arReady never comes. v22 lifted the cover anyway.
+let earlyRefitDone = false;
 function showCameraEarly() {
-  if (!arSystem || !arSystem.video || cameraShown) return;
-  if (cameraSizeChanged(arSystem)) return;   // size not settled: arReady restarts AR, keep the cover
-  refitCameraView();
+  checkEarlyCamera();
+}
+function checkEarlyCamera() {
+  if (!arSystem || !arSystem.video || !arSystem.controller || cameraShown || arIsReady) return;
+  const v = arSystem.video, c = arSystem.controller;
+  if (!v.videoWidth || !v.videoHeight) return;          // no real camera size yet: keep the cover
+  if (!c.inputWidth || !c.inputHeight) {               // MindAR started with 0x0: start again with the real size
+    if (earlyRestartPending) return;
+    earlyRestartPending = true;
+    // Give the camera a moment to settle on its size, then restart (at most twice).
+    setTimeout(() => {
+      earlyRestartPending = false;
+      if (arIsReady || cameraShown || earlyRestarts >= 2) return;
+      const c2 = arSystem.controller;
+      if (!arSystem.video.videoWidth || !c2 || c2.inputWidth) return;
+      restartEarly();
+    }, 300);
+    return;
+  }
+  if (cameraSizeChanged(arSystem)) return;             // arReady restarts AR, keep the cover
+  arSystem._resize();   // MindAR's own sizing, callable directly (its window listener may not be on yet)
+  if (!cameraViewFillsScreen()) return;                // not laid out yet: keep the cover
   showCameraView(true);
 }
+let earlyRestarts = 0;
+let earlyRestartPending = false;
+function restartEarly() {
+  earlyRestarts++;
+  console.warn('Camera had no size when AR started, restarting AR');
+  runLog.note('restart (camera had no size at start)');
+  arSystem.stop();
+  badgeEl.components['mindar-image-target'].updateWorldMatrix(null);
+  earlyRefitDone = false;
+  startAR();
+}
+// The camera size can arrive without a "resize" event, so also check a few times a second
+// until the camera is shown or MindAR is ready.
+setInterval(() => { if (!cameraShown && !arIsReady) checkEarlyCamera(); }, 250);
 
 sceneEl.addEventListener('arReady', () => {
   if (cameraSizeChanged(arSystem) && restarts < 2) { restartAR(); return; }
   arIsReady = true;
   refitCameraView();
+  arSystem._resize();   // v23: size the camera view directly too (same result as the resize event)
   // Wait two frames so the re-fit is on screen, then lift the cover.
   showCameraView();
 });
